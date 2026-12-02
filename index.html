@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>متابعة الطلاب · Al-Yasin for English</title>
+<meta name="description" content="متابعة درجات وحضور وواجبات طلاب الأستاذ Ibrahim Yasin – Al-Yasin for English.">
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.hero{background:var(--bar);color:var(--bar-ink);padding-block:1.5rem 4.5rem;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(600px 220px at 85% 0%,rgba(245,197,66,.16),transparent 70%),radial-gradient(500px 220px at 10% 100%,rgba(255,120,160,.14),transparent 70%)}
+.hero .wrap{position:relative;display:grid;gap:.5rem}
+.hero h1{margin:0;font-family:var(--display);font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.2}
+.hero h1 span{color:var(--gold)}
+.hero p{margin:0;color:var(--bar-muted);max-width:60ch}
+.lookup{margin-top:-3.2rem;position:relative}
+.lookup form{display:flex;gap:.6rem;flex-wrap:wrap;align-items:end}
+.lookup label{flex:1 1 240px}
+.lookup .field{font-size:1.25rem;text-align:center;letter-spacing:.12em;direction:ltr;font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;padding:.7rem}
+.lookup .btn{padding:.8rem 1.4rem}
+.report-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.report-head h2{font-size:1.7rem}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem}
+.tile{background:var(--soft);border-radius:14px;padding:.85rem 1rem;display:grid;gap:.1rem}
+.tile b{font-family:var(--display);font-size:1.9rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:.88rem}
+.bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.note{border-inline-start:4px solid var(--gold);background:var(--soft);border-radius:10px;padding:.6rem .85rem}
+.note time{display:block;font-size:.8rem;color:var(--muted)}
+.att{display:flex;flex-wrap:wrap;gap:.4rem}
+.hw-tabs{display:flex;gap:.4rem;flex-wrap:wrap}
+.hw-tabs button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:.3rem .9rem;cursor:pointer;font-weight:600}
+.hw-tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.hw{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.8rem;align-items:start;border:1px solid var(--line);border-radius:14px;padding:.8rem}
+.due{width:64px;text-align:center;border-radius:12px;background:var(--soft);padding:.35rem 0;line-height:1.15}
+.due b{display:block;font-family:var(--display);font-size:1.5rem}
+.due small{font-size:.75rem;color:var(--muted)}
+.hw.past{opacity:.6}
+.hw h4{margin:0;font-size:1rem}
+.hw p{margin:.15rem 0 0;font-size:.9rem;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:700px){ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="logo.png" alt="" width="52" height="56"><span class="logo-text"><b>Al-Yasin for English</b><small>متابعة الطلاب · Teacher Ibrahim Yasin</small></span></a>
+    <span class="contact">30463708</span>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <h1>تابع مستوى ابنك في <span>English</span></h1>
+    <p>أدخل رمز الطالب الذي أعطاه لك الأستاذ لترى الدرجات والحضور وملاحظات المعلم. الواجبات القادمة ظاهرة للجميع في الأسفل.</p>
+  </div>
+</section>
+
+<main class="wrap">
+  <section class="card lookup noprint">
+    <form id="lookupForm">
+      <label class="f" for="code">رمز الطالب
+        <input class="field" id="code" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12" required>
+      </label>
+      <button class="btn primary" id="lookupBtn" type="submit">عرض التقرير</button>
+    </form>
+    <p class="status" id="lookupStatus" role="status"></p>
+  </section>
+
+  <section id="report" hidden></section>
+
+  <section class="card stack noprint" aria-labelledby="hwHead">
+    <div class="report-head"><h2 id="hwHead">الواجبات القادمة</h2><div class="hw-tabs" id="hwTabs" role="tablist"></div></div>
+    <div class="stack" id="hwList"><div class="empty"><strong>جارٍ التحميل…</strong></div></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><b style="color:var(--bar-ink)">Al-Yasin for English</b> · الأستاذ Ibrahim Yasin · <span dir="ltr">30463708</span></span>
+    <a href="teacher.html">دخول المعلم</a>
+  </div>
+</footer>
+
+<script src="common.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id), el = AY.el;
+  let data = null, hwGrade = "10";
+  try { hwGrade = localStorage.getItem("ay-hw-grade") || "10"; } catch(e){}
+
+  async function getData(){
+    if (data) return data;
+    data = await AY.fetchData();
+    return data;
+  }
+
+  /* ---------- Homework (public) ---------- */
+  function renderHomework(){
+    const tabs = $("hwTabs"); tabs.replaceChildren();
+    ["10","11","12"].forEach(g => {
+      const b = el("button", null, "Grade " + g); b.type = "button"; b.setAttribute("role","tab"); b.setAttribute("aria-selected", String(g === hwGrade));
+      b.addEventListener("click", () => { hwGrade = g; try { localStorage.setItem("ay-hw-grade", g); } catch(e){} renderHomework(); });
+      tabs.append(b);
+    });
+    const list = $("hwList"); list.replaceChildren();
+    const t = AY.today();
+    const hw = (data.homework || []).filter(h => h.grade === hwGrade)
+      .sort((a, b) => (a.due < t) - (b.due < t) || (a.due < t ? b.due.localeCompare(a.due) : a.due.localeCompare(b.due))).slice(0, 20);
+    if (!hw.length){ const e = el("div","empty"); e.append(el("strong",null,"لا توجد واجبات حاليًا"), el("span",null,"سيضيف الأستاذ الواجبات هنا مع موعد التسليم.")); list.append(e); return; }
+    hw.forEach(h => {
+      const card = el("article", "hw" + (h.due < t ? " past" : ""));
+      const due = el("div", "due"); const d = new Date(h.due + "T12:00:00");
+      due.append(el("b", null, String(d.getDate())), el("small", null, d.toLocaleDateString("ar", {month: "short"})));
+      const body = el("div");
+      const title = el("h4", null, h.title);
+      body.append(title);
+      const meta = el("div", "row small muted");
+      meta.append(el("span", null, (h.due < t ? "انتهى: " : "التسليم: ") + AY.fmtDate(h.due)));
+      if (h.due === t) meta.append(el("span", "chip late", "اليوم"));
+      body.append(meta);
+      if (h.details) body.append(el("p", null, h.details));
+      card.append(due, body); list.append(card);
+    });
+  }
+
+  /* ---------- Student report (private) ---------- */
+  $("lookupForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const st = $("lookupStatus"), btn = $("lookupBtn");
+    const code = AY.normCode($("code").value);
+    st.className = "status";
+    if (code.length !== 8){ st.textContent = "الرمز يتكوّن من 8 أحرف وأرقام، مثل AB3K-7QXM."; st.classList.add("err"); return; }
+    btn.disabled = true; st.textContent = "جارٍ فتح التقرير…";
+    try {
+      const d = await getData();
+      const { id, key } = await AY.studentKey(code);
+      const box = d.students && d.students[id];
+      if (!box){ st.textContent = "لم نجد طالبًا بهذا الرمز. تأكد من الرمز أو تواصل مع الأستاذ على 30463708."; st.classList.add("err"); $("report").hidden = true; return; }
+      const s = await AY.open(key, box);
+      st.textContent = "";
+      renderReport(s);
+    } catch(err){
+      st.textContent = "تعذّر فتح التقرير. تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى."; st.classList.add("err");
+    } finally { btn.disabled = false; }
+  });
+
+  function renderReport(s){
+    const r = $("report"); r.replaceChildren(); r.hidden = false; r.className = "stack";
+    const att = s.attendance || [], scores = s.scores || [], notes = s.notes || [];
+    const present = att.filter(a => a.status === "present" || a.status === "late").length;
+    const absent = att.filter(a => a.status === "absent").length;
+    const graded = scores.filter(x => typeof x.score === "number" && x.max > 0);
+    const avg = graded.length ? Math.round(graded.reduce((t, x) => t + x.score / x.max * 100, 0) / graded.length) : null;
+
+    const head = el("div", "card stack");
+    const hr = el("div", "report-head");
+    const ht = el("div"); ht.append(el("h2", null, s.name), el("div", "muted", (AY.GRADES[s.grade] || "") + (s.section ? " · شعبة " + s.section : "")));
+    const pr = el("button", "btn ghost noprint", "طباعة التقرير"); pr.type = "button"; pr.addEventListener("click", () => window.print());
+    hr.append(ht, pr); head.append(hr);
+    const tiles = el("div", "tiles");
+    [[avg == null ? "—" : avg + "%", "متوسط الدرجات"], [att.length ? AY.pct(present, att.length) + "%" : "—", "نسبة الحضور"],
+     [String(absent), "أيام الغياب"], [String(graded.length), "تقييمات مرصودة"]].forEach(([v, l]) => { const t = el("div","tile"); t.append(el("b",null,v), el("span",null,l)); tiles.append(t); });
+    head.append(tiles);
+    if (s.updated) head.append(el("p", "small muted", "آخر تحديث: " + AY.fmtDate(s.updated.slice(0,10), {day:"numeric", month:"long", year:"numeric"})));
+    r.append(head);
+
+    // Grades
+    const g = el("div", "card stack"); g.append(el("h3", null, "الدرجات"));
+    if (!scores.length) g.append(Object.assign(el("div","empty"), {textContent: "لم تُرصد درجات بعد."}));
+    else {
+      const w = el("div", "tablewrap"), tb = el("table");
+      tb.innerHTML = "<thead><tr><th>التقييم</th><th>النوع</th><th>التاريخ</th><th>الدرجة</th><th>النسبة</th></tr></thead>";
+      const body = el("tbody");
+      scores.forEach(x => {
+        const tr = el("tr"); const has = typeof x.score === "number";
+        tr.append(el("td", null, x.title), el("td", "muted", AY.KINDS[x.kind] || ""), el("td", "muted num", AY.fmtDate(x.date, {day:"numeric", month:"short"})));
+        tr.append(el("td", "num", has ? x.score + " / " + x.max : "لم يُرصد"));
+        const pc = el("td"); if (has){ const p = AY.pct(x.score, x.max); const row = el("div","row"); const bar = el("div","bar"); const i = el("i"); i.style.width = Math.min(100, p) + "%"; bar.append(i); row.append(bar, el("span","num small",p + "%")); pc.append(row); }
+        tr.append(pc); body.append(tr);
+      });
+      tb.append(body); w.append(tb); g.append(w);
+    }
+    r.append(g);
+
+    // Attendance
+    const a = el("div", "card stack"); a.append(el("h3", null, "الحضور والغياب"));
+    if (!att.length) a.append(Object.assign(el("div","empty"), {textContent: "لا يوجد تسجيل حضور بعد."}));
+    else {
+      const sum = el("div", "row small");
+      Object.entries(AY.STATUS).forEach(([k, v]) => { const n = att.filter(x => x.status === k).length; if (n) sum.append(el("span", "chip " + k, v + ": " + n)); });
+      a.append(sum);
+      const list = el("div", "att");
+      att.slice(0, 40).forEach(x => { const c = el("span", "chip " + x.status, AY.fmtDate(x.date, {day:"numeric", month:"short"}) + " · " + (AY.STATUS[x.status] || "")); list.append(c); });
+      a.append(list);
+    }
+    r.append(a);
+
+    // Notes
+    const n = el("div", "card stack"); n.append(el("h3", null, "ملاحظات المعلم"));
+    if (!notes.length) n.append(Object.assign(el("div","empty"), {textContent: "لا توجد ملاحظات حاليًا."}));
+    else notes.forEach(x => { const d = el("div", "note"); d.append(el("time", null, AY.fmtDate(x.date, {day:"numeric", month:"long", year:"numeric"})), el("div", null, x.text)); d.lastChild.style.whiteSpace = "pre-wrap"; n.append(d); });
+    r.append(n);
+    r.scrollIntoView({behavior: "smooth", block: "start"});
+  }
+
+  getData().then(renderHomework).catch(() => {
+    $("hwList").replaceChildren(Object.assign(el("div","empty"), {textContent: "تعذّر تحميل البيانات. أعد تحميل الصفحة بعد قليل."}));
+  });
+})();
+</script>
+</body>
+</html>

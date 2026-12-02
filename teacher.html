@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>لوحة المعلم · متابعة الطلاب</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.lock{max-width:440px;margin:2rem auto 0}
+.tabs{display:flex;gap:.35rem;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:.35rem;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.tabs button{border:0;background:transparent;border-radius:12px;padding:.55rem .9rem;cursor:pointer;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+.dirty{background:var(--gold);color:#4a0f22}
+.seg{display:inline-flex;gap:.25rem;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:.25rem .6rem;cursor:pointer;font-size:.85rem;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"].present{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg button[aria-pressed="true"].absent{background:var(--bad);border-color:var(--bad);color:#fff}
+.seg button[aria-pressed="true"].late{background:var(--warn);border-color:var(--warn);color:#fff}
+.seg button[aria-pressed="true"].excused{background:var(--info);border-color:var(--info);color:#fff}
+.score{width:90px;text-align:center}
+.steps{margin:0;padding-inline-start:1.2rem;display:grid;gap:.4rem}
+.progress{height:10px;border-radius:999px;background:var(--line);overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.note{border-inline-start:4px solid var(--gold);background:var(--soft);border-radius:10px;padding:.6rem .85rem;display:flex;justify-content:space-between;gap:.75rem;align-items:start}
+.note div{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+#printArea{display:none}
+@media print{
+  body.printing #app,body.printing .top,body.printing footer{display:none!important}
+  body.printing #printArea{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .pcard{border:1.5px dashed #999;border-radius:10px;padding:12px 14px;break-inside:avoid;font-size:13px}
+  .pcard b{font-size:15px} .pcard .code{font-size:22px;display:block;margin:6px 0}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="./"><img src="logo.png" alt="" width="52" height="56"><span class="logo-text"><b>لوحة المعلم</b><small>متابعة الطلاب · Al-Yasin for English</small></span></a>
+    <div class="row"><span class="chip dirty" id="dirtyChip" hidden>تغييرات غير منشورة</span><button class="btn sm ghost" id="lockBtn" type="button" hidden style="color:var(--bar-ink);border-color:rgba(255,255,255,.3)">قفل</button></div>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <section class="card stack lock" id="lockCard">
+    <h2 id="lockTitle">دخول المعلم</h2>
+    <p class="muted small" id="lockHint">جارٍ التحميل…</p>
+    <form class="stack" id="lockForm" hidden>
+      <label class="f" for="pw">كلمة المرور<input class="field" id="pw" type="password" autocomplete="current-password" required minlength="8"></label>
+      <label class="f" for="pw2" id="pw2Wrap" hidden>أعد كتابة كلمة المرور<input class="field" id="pw2" type="password" autocomplete="new-password" minlength="8"></label>
+      <button class="btn primary" id="lockBtnGo" type="submit">دخول</button>
+      <p class="status" id="lockStatus" role="status"></p>
+    </form>
+  </section>
+
+  <div id="dash" class="stack" hidden>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+    <div id="panel" class="stack"></div>
+  </div>
+</main>
+<div id="printArea"></div>
+
+<footer><div class="wrap"><span>Al-Yasin for English · الأستاذ Ibrahim Yasin</span><a href="./">صفحة أولياء الأمور</a></div></footer>
+
+<script src="common.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id), el = AY.el;
+  const DRAFT = "ay-followup-draft";
+  let published = null, master = null, key = null, salt = null, dirty = false;
+  let tab = "students", grade = "10", assessSel = null, studentSel = null, attDate = AY.today();
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const readDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT) || "null"); } catch(e){ return null; } };
+
+  /* ---------- Unlock ---------- */
+  (async function init(){
+    try { published = await AY.fetchData(); } catch(e){ published = {students:{}, homework:[], teacher:null}; }
+    const draft = readDraft();
+    const hasAny = (published && published.teacher) || draft;
+    $("lockForm").hidden = false;
+    if (!hasAny){
+      $("lockTitle").textContent = "إعداد كلمة مرور المعلم";
+      $("lockHint").textContent = "أول دخول: اختر كلمة مرور قوية (8 أحرف على الأقل). كل بيانات الطلاب تُشفَّر بها، ولا يمكن استرجاعها إن نسيتها، فاحفظها في مكان آمن.";
+      $("pw2Wrap").hidden = false; $("pw2").required = true; $("lockBtnGo").textContent = "إنشاء والدخول";
+      $("pw").autocomplete = "new-password";
+    } else {
+      $("lockHint").textContent = "أدخل كلمة مرور المعلم لفتح بيانات الطلاب.";
+    }
+    $("pw").focus();
+  })();
+
+  $("lockForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const st = $("lockStatus"); st.className = "status"; const pw = $("pw").value;
+    const draft = readDraft(), pub = published && published.teacher;
+    $("lockBtnGo").disabled = true; st.textContent = "جارٍ فتح البيانات…";
+    try {
+      if (!pub && !draft){
+        if (pw !== $("pw2").value){ st.textContent = "كلمتا المرور غير متطابقتين."; st.classList.add("err"); return; }
+        salt = AY.newSalt(); key = await AY.passKey(pw, salt);
+        master = {students: [], assessments: [], homework: [], updated: new Date().toISOString()};
+        await saveDraft(true);
+      } else {
+        let best = null;
+        if (pub){ try { const k = await AY.passKey(pw, pub.salt, pub.iter); const m = await AY.open(k, pub); best = {m, k, salt: pub.salt, src: "pub"}; } catch(e){} }
+        if (draft){ try { const k = (best && draft.salt === best.salt) ? best.k : await AY.passKey(pw, draft.salt, draft.iter); const m = await AY.open(k, draft); if (!best || (m.updated || "") > (best.m.updated || "")) best = {m, k, salt: draft.salt, src: "draft"}; } catch(e){} }
+        if (!best){ st.textContent = "كلمة المرور غير صحيحة."; st.classList.add("err"); return; }
+        master = best.m; key = best.k; salt = best.salt;
+        master.students ||= []; master.assessments ||= []; master.homework ||= [];
+        dirty = best.src === "draft" && !(pub && (master.updated || "") <= (published.updated || ""));
+      }
+      $("pw").value = ""; $("pw2").value = "";
+      $("lockCard").hidden = true; $("dash").hidden = false; $("lockBtn").hidden = false;
+      setDirty(dirty); render();
+    } finally { $("lockBtnGo").disabled = false; if (!$("lockCard").hidden) {} }
+  });
+  $("lockBtn").addEventListener("click", () => location.reload());
+
+  async function saveDraft(markDirty){
+    master.updated = new Date().toISOString();
+    const box = await AY.seal(key, master);
+    try { localStorage.setItem(DRAFT, JSON.stringify(Object.assign({salt, iter: AY.TEACHER_ITER}, box))); } catch(e){ AY.toast("تعذّر الحفظ على هذا الجهاز"); }
+    if (markDirty !== false) setDirty(true);
+  }
+  let saveTimer = null;
+  const save = () => { setDirty(true); clearTimeout(saveTimer); saveTimer = setTimeout(() => saveDraft(), 300); };
+  function setDirty(v){ dirty = v; $("dirtyChip").hidden = !v; }
+  window.addEventListener("beforeunload", e => { if (saveTimer) { clearTimeout(saveTimer); } });
+
+  /* ---------- Helpers ---------- */
+  const byGrade = g => master.students.filter(s => s.grade === g).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  function gradeSelect(onChange, withAll){
+    const s = el("select", "field"); s.style.width = "auto";
+    if (withAll) s.append(new Option("كل الصفوف", "all"));
+    ["10","11","12"].forEach(g => s.append(new Option("Grade " + g, g)));
+    s.value = grade === "all" && !withAll ? "10" : grade;
+    s.addEventListener("change", () => { grade = s.value; onChange && onChange(); render(); });
+    return s;
+  }
+  function field(labelText, input){ const l = el("label", "f"); l.append(labelText, input); return l; }
+  function input(type, attrs){ const i = el("input", "field"); i.type = type; Object.assign(i, attrs || {}); return i; }
+  function confirmBtn(text, fn){
+    const b = el("button", "btn sm danger", text); b.type = "button";
+    b.addEventListener("click", () => { if (b.dataset.armed){ fn(); return; } b.dataset.armed = "1"; b.textContent = "تأكيد؟"; setTimeout(() => { delete b.dataset.armed; b.textContent = text; }, 3500); });
+    return b;
+  }
+  function empty(title, text){ const e = el("div", "empty"); e.append(el("strong", null, title)); if (text) e.append(el("span", null, text)); return e; }
+  function stats(s){
+    const att = Object.values(s.attendance || {});
+    const pres = att.filter(x => x === "present" || x === "late").length;
+    const sc = master.assessments.filter(a => a.grade === s.grade && typeof (s.scores || {})[a.id] === "number" && a.max > 0);
+    const avg = sc.length ? Math.round(sc.reduce((t, a) => t + s.scores[a.id] / a.max * 100, 0) / sc.length) : null;
+    return { attPct: att.length ? AY.pct(pres, att.length) : null, absent: att.filter(x => x === "absent").length, avg, graded: sc.length };
+  }
+
+  /* ---------- Render ---------- */
+  const TABS = { students: "الطلاب", attendance: "الحضور", grades: "الدرجات", homework: "الواجبات", reports: "التقارير", publish: "النشر" };
+  function render(){
+    const t = $("tabs"); t.replaceChildren();
+    Object.entries(TABS).forEach(([k, v]) => { const b = el("button", null, v); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(k === tab)); b.addEventListener("click", () => { tab = k; render(); }); t.append(b); });
+    const p = $("panel"); p.replaceChildren();
+    ({students, attendance, grades, homework, reports, publish})[tab](p);
+  }
+
+  function students(p){
+    if (grade === "all") grade = "10";
+    const add = el("form", "card stack"); add.append(el("h2", null, "إضافة طالب"));
+    const name = input("text", {required: true, maxLength: 80, placeholder: "الاسم الكامل", id: "sName"});
+    const g = el("select", "field"); g.id = "sGrade"; ["10","11","12"].forEach(x => g.append(new Option("Grade " + x, x))); g.value = grade;
+    const sec = input("text", {maxLength: 10, placeholder: "مثال: 1", id: "sSec"});
+    const grid = el("div", "grid3"); grid.append(field("اسم الطالب", name), field("الصف", g), field("الشعبة (اختياري)", sec));
+    const btn = el("button", "btn primary", "إضافة"); btn.type = "submit";
+    add.append(grid, el("div", "row")); add.lastChild.append(btn);
+    add.addEventListener("submit", e => {
+      e.preventDefault();
+      const codes = new Set(master.students.map(s => AY.normCode(s.code))); let code; do { code = AY.newCode(); } while (codes.has(AY.normCode(code)));
+      master.students.push({id: uid(), code, name: name.value.trim(), grade: g.value, section: sec.value.trim(), attendance: {}, scores: {}, notes: []});
+      grade = g.value; save(); AY.toast("تمت إضافة الطالب"); render(); setTimeout(() => $("sName") && $("sName").focus(), 0);
+    });
+    p.append(add);
+
+    const list = el("section", "card stack");
+    const head = el("div", "row"); head.style.justifyContent = "space-between";
+    const h = el("h2", null, "قائمة الطلاب");
+    const ctr = el("div", "row"); ctr.append(gradeSelect());
+    const pr = el("button", "btn ghost", "طباعة بطاقات الرموز"); pr.type = "button"; pr.addEventListener("click", printCodes);
+    ctr.append(pr); head.append(h, ctr); list.append(head);
+    list.append(el("p", "small muted", "أعطِ كل ولي أمر رمز ابنه فقط. الرمز هو ما يفتح تقرير الطالب في صفحة أولياء الأمور."));
+    const rows = byGrade(grade);
+    if (!rows.length) list.append(empty("لا يوجد طلاب في Grade " + grade, "أضف الطلاب من النموذج أعلاه."));
+    else {
+      const w = el("div", "tablewrap"), tb = el("table");
+      tb.innerHTML = "<thead><tr><th>الاسم</th><th>الشعبة</th><th>رمز الطالب</th><th></th></tr></thead>";
+      const body = el("tbody");
+      rows.forEach(s => {
+        const tr = el("tr");
+        const act = el("td"); const r = el("div", "row"); r.style.justifyContent = "flex-end";
+        const regen = el("button", "btn sm ghost", "رمز جديد"); regen.type = "button"; regen.title = "استخدمه إذا وصل الرمز لشخص آخر";
+        regen.addEventListener("click", () => { s.code = AY.newCode(); save(); render(); AY.toast("تم إنشاء رمز جديد، انشر التحديث"); });
+        r.append(regen, confirmBtn("حذف", () => { master.students = master.students.filter(x => x !== s); save(); render(); }));
+        act.append(r);
+        tr.append(el("td", null, s.name), el("td", "muted", s.section || "—"), el("td", "code", s.code), act);
+        body.append(tr);
+      });
+      tb.append(body); w.append(tb); list.append(w);
+      list.append(el("p", "small muted num", rows.length + " طالب في Grade " + grade + " · المجموع " + master.students.length));
+    }
+    p.append(list);
+  }
+
+  function printCodes(){
+    const rows = byGrade(grade); if (!rows.length) return;
+    const area = $("printArea"); area.replaceChildren();
+    const url = location.href.replace(/teacher\.html.*$/, "");
+    rows.forEach(s => {
+      const c = el("div", "pcard");
+      c.append(el("b", null, s.name), el("div", null, "Grade " + s.grade + (s.section ? " · شعبة " + s.section : "")), el("span", "code", s.code), el("div", null, "لمتابعة ابنكم افتحوا: " + url), el("div", null, "Al-Yasin for English · 30463708"));
+      area.append(c);
+    });
+    document.body.classList.add("printing");
+    setTimeout(() => { window.print(); document.body.classList.remove("printing"); }, 50);
+  }
+
+  function attendance(p){
+    if (grade === "all") grade = "10";
+    const c = el("section", "card stack");
+    const head = el("div", "row"); head.style.justifyContent = "space-between";
+    head.append(el("h2", null, "تسجيل الحضور"));
+    const ctr = el("div", "row"); const d = input("date", {value: attDate, id: "attDate"}); d.style.width = "auto";
+    d.addEventListener("change", () => { attDate = d.value || AY.today(); render(); });
+    ctr.append(gradeSelect(), d); head.append(ctr); c.append(head);
+    const rows = byGrade(grade);
+    if (!rows.length){ c.append(empty("لا يوجد طلاب في Grade " + grade, "أضف الطلاب من تبويب «الطلاب».")); p.append(c); return; }
+    const counts = {present:0, absent:0, late:0, excused:0}; rows.forEach(s => { const v = (s.attendance || {})[attDate]; if (v) counts[v]++; });
+    const sum = el("div", "row small");
+    sum.append(el("span", "muted", AY.fmtDate(attDate, {weekday:"long", day:"numeric", month:"long"}) + ":"));
+    Object.entries(AY.STATUS).forEach(([k, v]) => sum.append(el("span", "chip " + k, v + " " + counts[k])));
+    const all = el("button", "btn sm primary", "الباقي حاضر"); all.type = "button";
+    all.addEventListener("click", () => { rows.forEach(s => { s.attendance ||= {}; if (!s.attendance[attDate]) s.attendance[attDate] = "present"; }); save(); render(); });
+    sum.append(all); c.append(sum);
+    const w = el("div", "tablewrap"), tb = el("table"), body = el("tbody");
+    rows.forEach(s => {
+      const tr = el("tr"), td = el("td"), seg = el("div", "seg");
+      const cur = (s.attendance || {})[attDate];
+      Object.entries(AY.STATUS).forEach(([k, v]) => {
+        const b = el("button", k, v); b.type = "button"; b.setAttribute("aria-pressed", String(cur === k));
+        b.addEventListener("click", () => { s.attendance ||= {}; if (s.attendance[attDate] === k) delete s.attendance[attDate]; else s.attendance[attDate] = k; save(); render(); });
+        seg.append(b);
+      });
+      td.append(seg); tr.append(el("td", null, s.name), td); body.append(tr);
+    });
+    tb.append(body); w.append(tb); c.append(w); p.append(c);
+  }
+
+  function grades(p){
+    if (grade === "all") grade = "10";
+    const list = master.assessments.filter(a => a.grade === grade).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    if (!list.find(a => a.id === assessSel)) assessSel = list[0] ? list[0].id : null;
+
+    const add = el("form", "card stack");
+    const ah = el("div", "row"); ah.style.justifyContent = "space-between"; ah.append(el("h2", null, "تقييم جديد"), gradeSelect()); add.append(ah);
+    const title = input("text", {required: true, maxLength: 80, placeholder: "مثال: Unit 2 Quiz", id: "aTitle"});
+    const kind = el("select", "field"); kind.id = "aKind"; Object.entries(AY.KINDS).forEach(([k, v]) => kind.append(new Option(v, k)));
+    const max = input("number", {required: true, min: 1, max: 1000, step: "any", value: 20, id: "aMax"});
+    const date = input("date", {required: true, value: AY.today(), id: "aDate"});
+    const g = el("div", "grid2"); g.append(field("العنوان", title), field("النوع", kind), field("الدرجة الكاملة", max), field("التاريخ", date));
+    const b = el("button", "btn primary", "إضافة التقييم"); b.type = "submit";
+    add.append(g, el("div", "row")); add.lastChild.append(b);
+    add.addEventListener("submit", e => { e.preventDefault(); const a = {id: uid(), grade, title: title.value.trim(), kind: kind.value, max: +max.value, date: date.value}; master.assessments.push(a); assessSel = a.id; save(); render(); });
+    p.append(add);
+
+    const c = el("section", "card stack");
+    const head = el("div", "row"); head.style.justifyContent = "space-between";
+    head.append(el("h2", null, "رصد الدرجات · Grade " + grade));
+    if (list.length){
+      const sel = el("select", "field"); sel.style.width = "auto"; sel.id = "aSel";
+      list.forEach(a => sel.append(new Option(a.title + " · " + AY.fmtDate(a.date, {day:"numeric", month:"short"}), a.id)));
+      sel.value = assessSel; sel.addEventListener("change", () => { assessSel = sel.value; render(); });
+      head.append(sel);
+    }
+    c.append(head);
+    const a = list.find(x => x.id === assessSel);
+    if (!a){ c.append(empty("لا توجد تقييمات لهذا الصف", "أضف اختبارًا أو واجبًا من النموذج أعلاه ثم ارصد الدرجات.")); p.append(c); return; }
+    const info = el("div", "row small muted"); info.append(el("span", "chip", AY.KINDS[a.kind] || ""), el("span", null, "من " + a.max), el("span", null, AY.fmtDate(a.date)));
+    info.append(confirmBtn("حذف التقييم", () => { master.assessments = master.assessments.filter(x => x !== a); master.students.forEach(s => { if (s.scores) delete s.scores[a.id]; }); save(); render(); }));
+    c.append(info);
+    const rows = byGrade(grade);
+    if (!rows.length){ c.append(empty("لا يوجد طلاب في هذا الصف")); p.append(c); return; }
+    const w = el("div", "tablewrap"), tb = el("table"), body = el("tbody");
+    tb.innerHTML = "<thead><tr><th>الطالب</th><th>الدرجة / " + a.max + "</th></tr></thead>";
+    rows.forEach(s => {
+      const tr = el("tr"), td = el("td");
+      const inp = input("number", {min: 0, max: a.max, step: "any", className: "field score num", id: "sc-" + s.id});
+      const v = (s.scores || {})[a.id]; if (typeof v === "number") inp.value = v;
+      inp.addEventListener("change", () => {
+        s.scores ||= {};
+        if (inp.value === "") delete s.scores[a.id];
+        else { const n = Math.max(0, Math.min(a.max, +inp.value)); s.scores[a.id] = n; inp.value = n; }
+        save();
+      });
+      inp.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); const nx = tr.nextElementSibling && tr.nextElementSibling.querySelector("input"); if (nx) nx.focus(); else inp.blur(); } });
+      td.append(inp); tr.append(el("td", null, s.name), td); body.append(tr);
+    });
+    tb.append(body); w.append(tb); c.append(w);
+    c.append(el("p", "small muted", "تُحفظ الدرجة تلقائيًا عند الانتقال للخانة التالية (Enter)."));
+    p.append(c);
+  }
+
+  function homework(p){
+    if (grade === "all") grade = "10";
+    const add = el("form", "card stack");
+    const ah = el("div", "row"); ah.style.justifyContent = "space-between"; ah.append(el("h2", null, "واجب جديد"), gradeSelect()); add.append(ah);
+    const title = input("text", {required: true, maxLength: 100, placeholder: "مثال: Workbook p. 24–25", id: "hTitle"});
+    const due = input("date", {required: true, value: AY.today(), id: "hDue"});
+    const det = el("textarea", "field"); det.id = "hDet"; det.maxLength = 500; det.placeholder = "تفاصيل الواجب (اختياري)";
+    const g = el("div", "grid2"); g.append(field("العنوان", title), field("موعد التسليم", due));
+    const b = el("button", "btn primary", "إضافة الواجب"); b.type = "submit";
+    add.append(g, field("التفاصيل", det), el("div", "row")); add.lastChild.append(b);
+    add.addEventListener("submit", e => { e.preventDefault(); master.homework.push({id: uid(), grade, title: title.value.trim(), details: det.value.trim(), due: due.value}); save(); AY.toast("تمت إضافة الواجب"); render(); });
+    p.append(add);
+    const c = el("section", "card stack"); c.append(el("h2", null, "واجبات Grade " + grade));
+    c.append(el("p", "small muted", "الواجبات تظهر للجميع في صفحة أولياء الأمور بدون رمز."));
+    const list = master.homework.filter(h => h.grade === grade).sort((a, b) => b.due.localeCompare(a.due));
+    if (!list.length) c.append(empty("لا توجد واجبات"));
+    else {
+      const w = el("div", "tablewrap"), tb = el("table"), body = el("tbody");
+      tb.innerHTML = "<thead><tr><th>الواجب</th><th>التسليم</th><th></th></tr></thead>";
+      list.forEach(h => { const tr = el("tr"); const t = el("td"); t.append(el("div", null, h.title)); if (h.details) t.append(el("div", "small muted", h.details)); const a = el("td"); a.append(confirmBtn("حذف", () => { master.homework = master.homework.filter(x => x !== h); save(); render(); })); tr.append(t, el("td", "num", AY.fmtDate(h.due)), a); body.append(tr); });
+      tb.append(body); w.append(tb); c.append(w);
+    }
+    p.append(c);
+  }
+
+  function reports(p){
+    if (grade === "all") grade = "10";
+    const rows = byGrade(grade);
+    if (!rows.find(s => s.id === studentSel)) studentSel = rows[0] ? rows[0].id : null;
+    const c = el("section", "card stack");
+    const head = el("div", "row"); head.style.justifyContent = "space-between";
+    head.append(el("h2", null, "تقرير الطالب"));
+    const ctr = el("div", "row"); ctr.append(gradeSelect());
+    if (rows.length){ const sel = el("select", "field"); sel.style.width = "auto"; sel.id = "rSel"; rows.forEach(s => sel.append(new Option(s.name, s.id))); sel.value = studentSel; sel.addEventListener("change", () => { studentSel = sel.value; render(); }); ctr.append(sel); }
+    head.append(ctr); c.append(head);
+    const s = rows.find(x => x.id === studentSel);
+    if (!s){ c.append(empty("لا يوجد طلاب في Grade " + grade)); p.append(c); return; }
+    const st = stats(s);
+    const tiles = el("div", "grid3");
+    [[st.avg == null ? "—" : st.avg + "%", "متوسط الدرجات (" + st.graded + " تقييم)"], [st.attPct == null ? "—" : st.attPct + "%", "نسبة الحضور"], [String(st.absent), "أيام الغياب"]].forEach(([v, l]) => {
+      const t = el("div", "card"); t.style.boxShadow = "none"; t.style.background = "var(--soft)"; t.style.border = "0";
+      const b = el("b", "num", v); b.style.cssText = "font-family:var(--display);font-size:1.8rem;display:block;line-height:1.1"; t.append(b, el("span", "small muted", l)); tiles.append(t);
+    });
+    c.append(tiles, el("div", "small muted", "رمز الطالب: "));
+    c.lastChild.append(el("span", "code", s.code));
+    p.append(c);
+
+    const n = el("form", "card stack"); n.append(el("h2", null, "ملاحظات لولي الأمر"));
+    const txt = el("textarea", "field"); txt.id = "nText"; txt.required = true; txt.maxLength = 1000; txt.placeholder = "مثال: مستوى ممتاز في القراءة، يحتاج مراجعة قواعد زمن الماضي.";
+    const d = input("date", {value: AY.today(), id: "nDate"}); d.style.width = "auto";
+    const b = el("button", "btn primary", "إضافة الملاحظة"); b.type = "submit";
+    n.append(txt, el("div", "row")); n.lastChild.append(d, b);
+    n.addEventListener("submit", e => { e.preventDefault(); s.notes ||= []; s.notes.push({id: uid(), date: d.value || AY.today(), text: txt.value.trim()}); save(); AY.toast("تمت إضافة الملاحظة"); render(); });
+    const notes = (s.notes || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+    if (!notes.length) n.append(empty("لا توجد ملاحظات بعد"));
+    notes.forEach(x => { const box = el("div", "note"); const t = el("div"); t.append(el("div", "small muted", AY.fmtDate(x.date, {day:"numeric", month:"long", year:"numeric"})), document.createTextNode(x.text)); box.append(t, confirmBtn("حذف", () => { s.notes = s.notes.filter(y => y !== x); save(); render(); })); n.append(box); });
+    p.append(n);
+  }
+
+  function buildRecord(s){
+    const att = Object.entries(s.attendance || {}).map(([date, status]) => ({date, status})).sort((a, b) => b.date.localeCompare(a.date));
+    const scores = master.assessments.filter(a => a.grade === s.grade).sort((a, b) => (b.date || "").localeCompare(a.date || ""))
+      .map(a => ({title: a.title, kind: a.kind, date: a.date, max: a.max, score: typeof (s.scores || {})[a.id] === "number" ? s.scores[a.id] : null}));
+    const notes = (s.notes || []).map(n => ({date: n.date, text: n.text})).sort((a, b) => b.date.localeCompare(a.date));
+    return {name: s.name, grade: s.grade, section: s.section || "", attendance: att, scores, notes, updated: new Date().toISOString()};
+  }
+
+  function publish(p){
+    const r = AY.repo(); const upload = "https://github.com/" + r.owner + "/" + r.repo + "/upload/" + r.branch;
+    const c = el("section", "card stack");
+    c.append(el("h2", null, "نشر التحديثات لأولياء الأمور"));
+    c.append(el("p", "muted", dirty ? "لديك تغييرات محفوظة على هذا الجهاز فقط، ولم تصل لأولياء الأمور بعد." : "كل التغييرات منشورة. لا يوجد جديد للنشر."));
+    const steps = el("ol", "steps");
+    ["اضغط «تجهيز ملف النشر» فيُحمَّل ملف اسمه data.json على جهازك.", "اضغط «فتح صفحة الرفع على GitHub».", "اسحب ملف data.json إلى الصفحة، ثم اضغط الزر الأخضر Commit changes.", "بعد دقيقة أو دقيقتين تظهر البيانات الجديدة لأولياء الأمور."]
+      .forEach(t => steps.append(el("li", null, t)));
+    c.append(steps);
+    const bar = el("div", "progress"); bar.hidden = true; const fill = el("i"); bar.append(fill);
+    const st = el("p", "status"); st.setAttribute("role", "status");
+    const go = el("button", "btn primary", "تجهيز ملف النشر (data.json)"); go.type = "button";
+    const up = el("a", "btn gold", "فتح صفحة الرفع على GitHub"); up.href = upload; up.target = "_blank"; up.rel = "noopener";
+    const row = el("div", "row"); row.append(go, up);
+    c.append(row, bar, st);
+    go.addEventListener("click", async () => {
+      go.disabled = true; bar.hidden = false; st.className = "status"; st.textContent = "جارٍ تشفير تقارير الطلاب…";
+      try {
+        const out = {version: 1, updated: new Date().toISOString(), homework: master.homework.map(h => ({grade: h.grade, title: h.title, details: h.details, due: h.due})), students: {}, teacher: null};
+        const list = master.students;
+        for (let i = 0; i < list.length; i++){
+          const {id, key: k} = await AY.studentKey(list[i].code);
+          out.students[id] = await AY.seal(k, buildRecord(list[i]));
+          fill.style.width = Math.round((i + 1) / (list.length + 1) * 100) + "%";
+        }
+        master.updated = out.updated;
+        out.teacher = Object.assign({salt, iter: AY.TEACHER_ITER}, await AY.seal(key, master));
+        fill.style.width = "100%";
+        const blob = new Blob([JSON.stringify(out)], {type: "application/json"});
+        const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "data.json"; document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        await saveDraft(false); setDirty(false);
+        st.textContent = "تم تجهيز data.json (" + list.length + " طالب). الخطوة التالية: ارفعه على GitHub."; st.classList.add("ok");
+      } catch(e){ st.textContent = "تعذّر تجهيز الملف. حاول مرة أخرى."; st.classList.add("err"); }
+      finally { go.disabled = false; }
+    });
+    p.append(c);
+    const n = el("section", "card stack");
+    n.append(el("h3", null, "مهم"));
+    const ul = el("ul", "steps");
+    ["ملف data.json هو أيضًا نسختك الاحتياطية الكاملة، مشفّرة بكلمة مرورك. تستطيع فتح لوحة المعلم من أي جهاز بعد النشر.", "إذا نسيت كلمة المرور لا يمكن استرجاع البيانات.", "التغييرات قبل النشر محفوظة على هذا الجهاز وهذا المتصفح فقط."].forEach(t => ul.append(el("li", "small", t)));
+    n.append(ul); p.append(n);
+  }
+})();
+</script>
+</body>
+</html>
