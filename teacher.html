@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>لوحة المعلم · متابعة الطلاب</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="logo.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%276%27 fill=%27%236d1a33%27/%3E%3Cpath d=%27M20 10 12 6 4 10l8 4 8-4Z%27 fill=%27%23f5c542%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -39,7 +39,7 @@
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="logo" href="./"><img src="logo.png" alt="" width="52" height="56"><span class="logo-text"><b>لوحة المعلم</b><small>متابعة الطلاب · Al-Yasin for English</small></span></a>
+    <a class="logo" href="./"><span class="mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 9 12 4 2 9l10 5 10-5Z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/></svg></span><span class="logo-text"><b>لوحة المعلم</b><small>متابعة الطلاب</small></span></a>
     <div class="row"><span class="chip dirty" id="dirtyChip" hidden>تغييرات غير منشورة</span><button class="btn sm ghost" id="lockBtn" type="button" hidden style="color:var(--bar-ink);border-color:rgba(255,255,255,.3)">قفل</button></div>
   </div>
 </header>
@@ -63,7 +63,7 @@
 </main>
 <div id="printArea"></div>
 
-<footer><div class="wrap"><span>Al-Yasin for English · الأستاذ Ibrahim Yasin</span><a href="./">صفحة أولياء الأمور</a></div></footer>
+<footer><div class="wrap"><span>متابعة الطلاب</span><a href="./">صفحة أولياء الأمور</a></div></footer>
 
 <script src="common.js"></script>
 <script>
@@ -217,7 +217,7 @@
     const url = location.href.replace(/teacher\.html.*$/, "");
     rows.forEach(s => {
       const c = el("div", "pcard");
-      c.append(el("b", null, s.name), el("div", null, "Grade " + s.grade + (s.section ? " · شعبة " + s.section : "")), el("span", "code", s.code), el("div", null, "لمتابعة ابنكم افتحوا: " + url), el("div", null, "Al-Yasin for English · 30463708"));
+      c.append(el("b", null, s.name), el("div", null, "Grade " + s.grade + (s.section ? " · شعبة " + s.section : "")), el("span", "code", s.code), el("div", null, "لمتابعة ابنكم افتحوا: " + url));
       area.append(c);
     });
     document.body.classList.add("printing");

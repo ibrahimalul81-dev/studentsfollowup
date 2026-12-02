@@ -1,4 +1,4 @@
-/* Al-Yasin · Students Follow-up — shared helpers (encryption + formatting).
+/* Students Follow-up — shared helpers (encryption + formatting).
    Each student's report is encrypted with a key derived from that student's private code.
    The teacher's full copy is encrypted with the teacher's password. */
 const AY = (() => {

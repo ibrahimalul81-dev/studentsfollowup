@@ -1,4 +1,4 @@
-/* Al-Yasin · Students Follow-up — shared styles. Maroon bar, warm neutrals, gold accent. */
+/* Students Follow-up — shared styles. Maroon bar, warm neutrals, gold accent. */
 :root{
   --bg:#f8f3f4; --card:#ffffff; --ink:#2a1219; --muted:#76606a; --line:#eddfe3; --soft:#f3e7ea;
   --bar:#6d1a33; --bar-ink:#ffffff; --bar-muted:#e3bfca; --gold:#f5c542; --accent:#6d1a33; --accent-ink:#ffffff;
@@ -27,7 +27,7 @@ a{color:inherit}
 .top{background:var(--bar);color:var(--bar-ink);padding-top:env(safe-area-inset-top,0px)}
 .top .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding-block:.85rem}
 .logo{display:flex;align-items:center;gap:.75rem;text-decoration:none}
-.logo img{width:52px;height:auto}
+.mark{width:46px;height:46px;border-radius:14px;background:var(--gold);color:#4a0f22;display:grid;place-items:center;flex:none}
 .logo-text{display:grid;line-height:1.2}
 .logo-text b{font-family:var(--display);font-weight:800;font-size:1.3rem}
 .logo-text small{color:var(--bar-muted);font-size:.82rem}
@@ -75,5 +75,5 @@ footer{background:var(--bar);color:var(--bar-muted);padding-bottom:env(safe-area
 footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1.5rem;padding-block:1.2rem;font-size:.9rem}
 footer a{color:var(--bar-ink)}
 
-@media (max-width:700px){ .grid2,.grid3{grid-template-columns:minmax(0,1fr)} .logo img{width:44px} }
+@media (max-width:700px){ .grid2,.grid3{grid-template-columns:minmax(0,1fr)} }
 @media print{ .top,footer,.noprint,.toast{display:none!important} body{background:#fff;color:#000} .card{box-shadow:none;border-color:#ccc} }
